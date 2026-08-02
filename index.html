@@ -1,0 +1,1716 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>إدارة المخزون</title>
+
+<!-- خطوط جوجل -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;900&family=Amiri:wght@400;700&display=swap" rel="stylesheet">
+
+<!-- مكتبات خارجية (CDN) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+
+<style>
+  :root{
+    --cream:#FAF5EC;
+    --paper:#FFFFFF;
+    --burgundy:#7B2D26;
+    --burgundy-dark:#5A1F1A;
+    --gold:#C9973A;
+    --teal:#1F4B43;
+    --ink:#2B211C;
+    --muted:#8A7C6E;
+    --line:#E7DCCB;
+    --danger:#A8352A;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    font-family:'Tajawal',sans-serif;
+    background:var(--cream);
+    color:var(--ink);
+    display:flex;
+    min-height:100vh;
+  }
+  .kilim-strip{
+    height:8px;
+    width:100%;
+    background: repeating-linear-gradient(135deg,
+      var(--gold) 0 10px,
+      var(--burgundy) 10px 20px,
+      var(--teal) 20px 30px,
+      var(--gold) 30px 40px);
+    opacity:.9;
+  }
+  aside{
+    width:250px;
+    background:linear-gradient(180deg,var(--burgundy-dark),var(--burgundy));
+    color:#F6E9DD;
+    display:flex;
+    flex-direction:column;
+    flex-shrink:0;
+  }
+  aside .brand{
+    padding:26px 20px 14px;
+    border-bottom:1px solid rgba(246,233,221,.2);
+  }
+  aside .brand h1{
+    font-family:'Amiri',serif;
+    font-size:22px;
+    margin:0 0 4px;
+    line-height:1.4;
+  }
+  aside .brand span{
+    font-size:12px;
+    color:#E3C9AE;
+    opacity:.85;
+  }
+  nav{
+    padding:16px 10px;
+    display:flex;
+    flex-direction:column;
+    gap:4px;
+  }
+  nav button{
+    all:unset;
+    cursor:pointer;
+    padding:12px 16px;
+    border-radius:10px;
+    font-size:15px;
+    font-weight:500;
+    color:#F6E9DD;
+    transition:background .15s;
+    display:flex;
+    align-items:center;
+    gap:10px;
+  }
+  nav button:hover{background:rgba(246,233,221,.12);}
+  nav button.active{
+    background:var(--gold);
+    color:var(--burgundy-dark);
+    font-weight:700;
+  }
+  main{
+    flex:1;
+    padding:28px 34px;
+    max-width:1300px;
+  }
+  .page{display:none;}
+  .page.active{display:block;animation:fadeIn .25s ease;}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:translateY(0);}}
+
+  h2.page-title{
+    font-family:'Amiri',serif;
+    font-size:28px;
+    color:var(--burgundy);
+    margin:0 0 4px;
+  }
+  .subtitle{color:var(--muted);font-size:14px;margin-bottom:22px;}
+
+  .stats-row{
+    display:grid;
+    grid-template-columns:repeat(4,1fr);
+    gap:16px;
+    margin-bottom:26px;
+  }
+  .stat-card{
+    background:var(--paper);
+    border:1px solid var(--line);
+    border-radius:14px;
+    padding:18px 20px;
+    position:relative;
+    overflow:hidden;
+  }
+  .stat-card::before{
+    content:"";
+    position:absolute;
+    inset-inline-start:0;top:0;bottom:0;
+    width:5px;
+    background:var(--gold);
+  }
+  .stat-card .num{font-size:26px;font-weight:900;color:var(--burgundy);}
+  .stat-card .lbl{font-size:13px;color:var(--muted);margin-top:2px;}
+
+  .card{
+    background:var(--paper);
+    border:1px solid var(--line);
+    border-radius:16px;
+    padding:24px;
+    margin-bottom:22px;
+  }
+  .form-grid{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:16px;
+  }
+  .field{display:flex;flex-direction:column;gap:6px;}
+  .field.full{grid-column:1/-1;}
+  label{font-size:13px;font-weight:700;color:var(--teal);}
+  input,select,textarea{
+    font-family:'Tajawal',sans-serif;
+    padding:10px 12px;
+    border:1.5px solid var(--line);
+    border-radius:9px;
+    font-size:14px;
+    background:#FFFEFC;
+    color:var(--ink);
+  }
+  input:focus,select:focus,textarea:focus{
+    outline:none;
+    border-color:var(--gold);
+  }
+  textarea{resize:vertical;min-height:60px;}
+  .img-drop{
+    border:2px dashed var(--line);
+    border-radius:10px;
+    padding:14px;
+    text-align:center;
+    color:var(--muted);
+    font-size:13px;
+    cursor:pointer;
+    position:relative;
+    min-height:110px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+  .img-drop img{max-height:150px;max-width:100%;border-radius:8px;}
+  .img-drop input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;}
+
+  .btn{
+    all:unset;
+    cursor:pointer;
+    padding:11px 22px;
+    border-radius:10px;
+    font-weight:700;
+    font-size:14px;
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+  }
+  .btn-primary{background:var(--burgundy);color:#fff;}
+  .btn-primary:hover{background:var(--burgundy-dark);}
+  .btn-gold{background:var(--gold);color:var(--burgundy-dark);}
+  .btn-gold:hover{filter:brightness(1.05);}
+  .btn-outline{background:transparent;border:1.5px solid var(--line);color:var(--ink);}
+  .btn-outline:hover{border-color:var(--burgundy);}
+  .btn-danger{background:#fff;color:var(--danger);border:1.5px solid var(--danger);}
+  .btn-danger:hover{background:var(--danger);color:#fff;}
+  .btn-row{display:flex;gap:10px;margin-top:18px;justify-content:flex-end;}
+
+  .toolbar{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:14px;
+    margin-bottom:16px;
+    flex-wrap:wrap;
+  }
+  .search-box{
+    flex:1;
+    min-width:240px;
+    position:relative;
+  }
+  .search-box input{width:100%;padding-inline-start:38px;}
+  .search-box::before{
+    content:"🔍";
+    position:absolute;
+    inset-inline-start:12px;
+    top:50%;
+    transform:translateY(-50%);
+    font-size:14px;
+  }
+
+  table{width:100%;border-collapse:collapse;font-size:13.5px;}
+  thead th{
+    text-align:right;
+    background:var(--teal);
+    color:#F6E9DD;
+    padding:11px 10px;
+    font-weight:700;
+    position:sticky;top:0;
+  }
+  thead th:first-child{border-radius:8px 0 0 0;}
+  thead th:last-child{border-radius:0 8px 0 0;}
+  tbody td{
+    padding:10px;
+    border-bottom:1px solid var(--line);
+    vertical-align:middle;
+  }
+  tbody tr:hover{background:#FBF3E6;}
+  .thumb{width:52px;height:52px;object-fit:cover;border-radius:8px;border:1px solid var(--line);}
+  .no-thumb{
+    width:52px;height:52px;border-radius:8px;background:var(--line);
+    display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--muted);
+  }
+  .quality-tag{
+    padding:3px 10px;border-radius:20px;font-size:11.5px;font-weight:700;
+  }
+  .q-excellent{background:#DDEFE2;color:#1F6B3A;}
+  .q-good{background:#FDF1D8;color:#8A6A11;}
+  .q-medium{background:#F5E1DD;color:var(--danger);}
+  .icon-btn{
+    all:unset;cursor:pointer;padding:6px 9px;border-radius:7px;font-size:13px;
+  }
+  .icon-btn.del{color:var(--danger);}
+  .icon-btn.del:hover{background:#F5E1DD;}
+  .empty-state{
+    text-align:center;padding:50px 20px;color:var(--muted);
+  }
+  .empty-state .glyph{font-size:34px;margin-bottom:10px;}
+  .supplier-summary{
+    background:#FBF3E6;
+    border:1.5px solid var(--gold);
+    border-radius:12px;
+    padding:14px 18px;
+    margin-bottom:16px;
+    display:flex;
+    flex-wrap:wrap;
+    gap:22px;
+    align-items:center;
+  }
+  .supplier-summary b{color:var(--burgundy);}
+  .supplier-summary .ss-item{font-size:13.5px;color:var(--ink);}
+  .supplier-summary .ss-title{font-weight:900;color:var(--burgundy);font-size:15px;}
+  .save-toast{
+    position:fixed;bottom:24px;left:24px;
+    background:var(--teal);color:#fff;
+    padding:12px 20px;border-radius:10px;
+    font-size:14px;font-weight:700;
+    opacity:0;transform:translateY(10px);
+    transition:all .3s;
+    z-index:99;
+  }
+  .save-toast.show{opacity:1;transform:translateY(0);}
+
+  .avail-tag{padding:3px 10px;border-radius:20px;font-size:11.5px;font-weight:700;}
+  .avail-yes{background:#DDEFE2;color:#1F6B3A;}
+  .avail-no{background:#F5E1DD;color:var(--danger);}
+  .avail-limited{background:#FDF1D8;color:#8A6A11;}
+
+  .id-search-row{display:flex;gap:10px;align-items:center;}
+  .id-search-row input{flex:1;min-width:220px;}
+
+  .carpet-card{
+    display:grid;
+    grid-template-columns:280px 1fr;
+    gap:26px;
+    animation:fadeIn .25s ease;
+  }
+  .cc-image{
+    border-radius:14px;
+    overflow:hidden;
+    border:1px solid var(--line);
+    background:var(--cream);
+    min-height:280px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+  .cc-image img{width:100%;height:100%;object-fit:cover;}
+  .cc-noimg{color:var(--muted);font-size:13px;padding:20px;text-align:center;}
+  .cc-details{display:flex;flex-direction:column;gap:10px;}
+  .cc-id{
+    font-family:'Amiri',serif;
+    font-size:20px;
+    color:var(--burgundy);
+    padding-bottom:8px;
+    border-bottom:2px solid var(--line);
+  }
+  .cc-row{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    padding:8px 0;
+    border-bottom:1px dashed var(--line);
+    font-size:14px;
+  }
+  .cc-row span:first-child{color:var(--muted);font-weight:500;}
+  .cc-desc{margin-top:6px;}
+  .cc-desc span{color:var(--muted);font-weight:700;font-size:13px;display:block;margin-bottom:6px;}
+  .cc-desc p{margin:0;line-height:1.7;font-size:14px;background:var(--cream);padding:12px 14px;border-radius:10px;}
+  .cc-barcode{
+    margin-top:10px;
+    padding:14px 10px;
+    background:var(--cream);
+    border:1px dashed var(--line);
+    border-radius:10px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+  .cc-barcode svg{max-width:100%;height:auto;}
+  @media (max-width:700px){
+    .carpet-card{grid-template-columns:1fr;}
+  }
+
+  .id-barcode-preview{
+    margin-top:8px;
+    padding:10px;
+    background:var(--cream);
+    border:1px dashed var(--line);
+    border-radius:8px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    min-height:60px;
+  }
+  .id-barcode-preview svg{max-width:100%;height:auto;}
+
+  .scan-box{
+    max-width:420px;
+    margin:0 auto;
+  }
+  #barcode-reader{
+    border-radius:12px;
+    overflow:hidden;
+    border:1px solid var(--line);
+    min-height:250px;
+    background:#000;
+  }
+  .scan-controls{display:flex;gap:10px;justify-content:center;margin-top:16px;}
+  .scan-hint{color:var(--muted);font-size:13px;text-align:center;margin-top:10px;}
+
+  @media (max-width:900px){
+    body{flex-direction:column;}
+    aside{width:100%;}
+    nav{flex-direction:row;overflow-x:auto;}
+    .form-grid{grid-template-columns:1fr 1fr;}
+    .stats-row{grid-template-columns:1fr 1fr;}
+  }
+</style>
+</head>
+<body>
+
+
+<aside>
+  <div class="kilim-strip"></div>
+  <div class="brand">
+    <h1>إدارة المخزون</h1>
+    <span>متابعة الموردين والقطع والمصنع</span>
+  </div>
+  <nav>
+    <button class="nav-btn active" data-page="dashboard">🏠 لوحة التحكم</button>
+    <button class="nav-btn" data-page="add">➕ إضافة سجادة</button>
+    <button class="nav-btn" data-page="inventory">📦 المخزون والبحث</button>
+    <button class="nav-btn" data-page="idsearch">🔎 بحث بكود السجادة</button>
+    <button class="nav-btn" data-page="opsearch">🧾 بحث بكود العملية</button>
+    <button class="nav-btn" data-page="scan">📷 مسح الباركود</button>
+    <button class="nav-btn" data-page="tenants">🏭 المُصنع</button>
+    <button class="nav-btn" data-page="settings">🔗 ربط جوجل شيت</button>
+  </nav>
+</aside>
+
+<main>
+
+  <!-- DASHBOARD -->
+  <section class="page active" id="page-dashboard">
+    <h2 class="page-title">لوحة التحكم</h2>
+    <div class="subtitle">نظرة عامة على مخزون السجاد الحالي</div>
+    <div class="stats-row">
+      <div class="stat-card"><div class="num" id="stat-count">0</div><div class="lbl">عدد أصناف السجاد المسجلة</div></div>
+      <div class="stat-card"><div class="num" id="stat-pieces">0</div><div class="lbl">إجمالي عدد القطع المستلمة</div></div>
+      <div class="stat-card"><div class="num" id="stat-cost">0</div><div class="lbl">إجمالي تكلفة الشراء</div></div>
+      <div class="stat-card"><div class="num" id="stat-total">0</div><div class="lbl">إجمالي قيمة البيع</div></div>
+    </div>
+    <div class="card">
+      <div class="toolbar">
+        <div style="font-weight:700;color:var(--teal);">آخر السجاد المضاف</div>
+        <button class="btn btn-outline" onclick="exportToExcel()">⬇️ تصدير Excel</button>
+      </div>
+      <div id="recent-list"></div>
+    </div>
+  </section>
+
+  <!-- ADD CARPET -->
+  <section class="page" id="page-add">
+    <h2 class="page-title">إضافة سجادة جديدة</h2>
+    <div class="subtitle">سجّل بيانات المورد وتفاصيل السجادة والمستلم</div>
+    <div class="card">
+      <form id="carpet-form">
+        <div class="form-grid">
+          <div class="field">
+            <label>كود السجادة (ID)</label>
+            <input type="text" id="f-carpet-id" required dir="ltr" style="text-align:left;" placeholder="مثال: SGD-0001">
+            <div class="id-barcode-preview" id="id-barcode-preview">
+              <svg id="id-barcode-svg"></svg>
+            </div>
+          </div>
+          <div class="field">
+            <label>اسم المورد</label>
+            <input type="text" id="f-supplier" required placeholder="مثال: مؤسسة النور للسجاد">
+          </div>
+          <div class="field">
+            <label>كود المورد (ID)</label>
+            <input type="text" id="f-supplier-id" list="supplier-id-datalist" placeholder="مثال: SUP-001">
+            <datalist id="supplier-id-datalist"></datalist>
+          </div>
+          <div class="field">
+            <label>النوع</label>
+            <input type="text" id="f-type" placeholder="مثال: سجاد يدوي، كليم، موكيت...">
+          </div>
+          <div class="field">
+            <label>اللون</label>
+            <input type="text" id="f-color" required placeholder="مثال: أحمر عنابي">
+          </div>
+          <div class="field">
+            <label>المقاس (الأبعاد)</label>
+            <input type="text" id="f-size" required placeholder="مثال: 2×3 متر">
+          </div>
+          <div class="field">
+            <label>حالة التوفر</label>
+            <select id="f-availability">
+              <option value="متوفر">متوفر</option>
+              <option value="كمية محدودة">كمية محدودة</option>
+              <option value="غير متوفر">غير متوفر</option>
+            </select>
+          </div>
+
+          <div class="field full">
+            <label>الوصف / تفاصيل إضافية</label>
+            <textarea id="f-details" placeholder="الخامة، النقشة، ملاحظات..."></textarea>
+          </div>
+
+          <div class="field">
+            <label>اسم المستلم</label>
+            <input type="text" id="f-source-name" placeholder="مثال: مصنع دمياط">
+          </div>
+          <div class="field">
+            <label>جودة المنتج</label>
+            <select id="f-source-quality">
+              <option value="ممتازة">ممتازة</option>
+              <option value="جيدة">جيدة</option>
+              <option value="متوسطة">متوسطة</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>اسم المشتري من (المسلم)</label>
+            <input type="text" id="f-receiver-name" placeholder="اسم الشخص المشتري من المُسلِّم للقطع">
+          </div>
+          <div class="field">
+            <label>عدد القطع المستلمة</label>
+            <input type="number" id="f-qty" min="1" required placeholder="0">
+          </div>
+
+          <div class="field">
+            <label>سعر الشراء (للقطعة)</label>
+            <input type="number" id="f-purchase-price" min="0" step="0.01" required placeholder="0.00">
+          </div>
+          <div class="field">
+            <label>سعر البيع (للقطعة)</label>
+            <input type="number" id="f-sell-price" min="0" step="0.01" required placeholder="0.00">
+          </div>
+          <div class="field">
+            <label>إجمالي قيمة البيع (تلقائي)</label>
+            <input type="text" id="f-total-display" disabled placeholder="0.00">
+          </div>
+
+          <div class="field">
+            <label>طريقة الدفع</label>
+            <select id="f-payment-method">
+              <option value="نقدي">نقدي</option>
+              <option value="تحويل">تحويل</option>
+              <option value="شيك">شيك</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>التحصيل</label>
+            <select id="f-collection-method">
+              <option value="نقدي">نقدي</option>
+              <option value="تحويل">تحويل</option>
+              <option value="شيك">شيك</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>كود العملية</label>
+            <input type="text" id="f-transaction-code" disabled dir="ltr" style="text-align:left;">
+          </div>
+          <div class="field">
+            <label>تاريخ العملية</label>
+            <input type="date" id="f-date">
+          </div>
+
+          <div class="field full">
+            <label>صورة السجادة</label>
+            <div class="img-drop" id="img-drop">
+              <span id="img-drop-text">اضغط لاختيار صورة السجادة</span>
+              <input type="file" accept="image/*">
+            </div>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-outline" id="cancel-edit-carpet-btn" style="display:none;" onclick="resetCarpetForm()">إلغاء التعديل</button>
+          <button type="button" class="btn btn-outline" onclick="resetCarpetForm()">مسح الحقول</button>
+          <button type="submit" class="btn btn-primary" id="carpet-submit-btn">💾 حفظ السجادة</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <!-- INVENTORY / SEARCH -->
+  <section class="page" id="page-inventory">
+    <h2 class="page-title">المخزون والبحث</h2>
+    <div class="subtitle">ابحث في بيانات الموردين والسجاد المسجل</div>
+    <div class="card">
+      <div class="toolbar">
+        <div class="search-box">
+          <input type="text" id="search-input" placeholder="ابحث بكود السجادة، كود المورد، الاسم، النوع، اللون، المقاس، اسم المستلم...">
+        </div>
+        <button class="btn btn-gold" onclick="exportToExcel()">⬇️ تصدير إلى Excel</button>
+      </div>
+      <div id="supplier-summary" class="supplier-summary" style="display:none;"></div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>الصورة</th>
+              <th>كود السجادة</th>
+              <th>كود المورد</th>
+              <th>المورد</th>
+              <th>النوع</th>
+              <th>اللون</th>
+              <th>المقاس</th>
+              <th>التفاصيل</th>
+              <th>اسم المستلم</th>
+              <th>الجودة</th>
+              <th>اسم المشتري من المُسلِّم</th>
+              <th>التوفر</th>
+              <th>الكمية</th>
+              <th>سعر الشراء</th>
+              <th>سعر البيع</th>
+              <th>الإجمالي</th>
+              <th>طريقة الدفع</th>
+              <th>التحصيل</th>
+              <th>كود العملية</th>
+              <th>التاريخ</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="inventory-body"></tbody>
+        </table>
+      </div>
+      <div id="inventory-empty" class="empty-state" style="display:none;">
+        <div class="glyph">🧵</div>
+        لا توجد بيانات مطابقة بعد
+      </div>
+    </div>
+  </section>
+
+  <!-- SEARCH BY CARPET ID -->
+  <section class="page" id="page-idsearch">
+    <h2 class="page-title">بحث بكود السجادة</h2>
+    <div class="subtitle">أدخل كود السجادة (ID) لعرض بطاقة كاملة بصورتها وكل تفاصيلها</div>
+    <div class="card">
+      <div class="id-search-row">
+        <input type="text" id="id-search-input" dir="ltr" style="text-align:left;" placeholder="مثال: SGD-0001">
+        <button class="btn btn-primary" onclick="searchByCarpetId()">🔎 بحث</button>
+        <button class="btn btn-outline" id="print-carpet-btn" style="display:none;" onclick="printCarpetCard()">🖨️ طباعة</button>
+      </div>
+    </div>
+    <div class="card" id="id-search-result">
+      <div class="empty-state">
+        <div class="glyph">🪄</div>
+        اكتب كود السجادة بالأعلى واضغط بحث لعرض بطاقتها
+      </div>
+    </div>
+  </section>
+
+  <!-- SEARCH BY TRANSACTION CODE -->
+  <section class="page" id="page-opsearch">
+    <h2 class="page-title">بحث بكود العملية</h2>
+    <div class="subtitle">أدخل كود العملية (مثال: OP-0001) لعرض بيانات العملية كاملة</div>
+    <div class="card">
+      <div class="id-search-row">
+        <input type="text" id="op-search-input" dir="ltr" style="text-align:left;" placeholder="مثال: OP-0001">
+        <button class="btn btn-primary" onclick="searchByTransactionCode()">🔎 بحث</button>
+      </div>
+    </div>
+    <div class="card" id="op-search-result">
+      <div class="empty-state">
+        <div class="glyph">🪄</div>
+        اكتب كود العملية بالأعلى واضغط بحث لعرض بياناتها
+      </div>
+    </div>
+  </section>
+
+  <!-- SCAN BARCODE -->
+  <section class="page" id="page-scan">
+    <h2 class="page-title">مسح الباركود</h2>
+    <div class="subtitle">وجّه كاميرا الجهاز على باركود السجادة لعرض كل تفاصيلها فورًا</div>
+    <div class="card scan-box">
+      <div id="barcode-reader"></div>
+      <div class="scan-controls">
+        <button class="btn btn-primary" id="scan-start-btn" onclick="startBarcodeScan()">▶️ بدء المسح</button>
+        <button class="btn btn-outline" id="scan-stop-btn" style="display:none;" onclick="stopBarcodeScan()">⏹️ إيقاف المسح</button>
+      </div>
+      <div class="scan-hint">يحتاج الأمر إذن الوصول إلى الكاميرا من المتصفح</div>
+    </div>
+    <div class="card" id="scan-result">
+      <div class="empty-state">
+        <div class="glyph">📷</div>
+        اضغط "بدء المسح" ثم وجّه الكاميرا نحو باركود السجادة
+      </div>
+    </div>
+  </section>
+
+  <!-- TENANTS -->
+  <section class="page" id="page-tenants">
+    <h2 class="page-title">بيانات المُصنع</h2>
+    <div class="subtitle">تسجيل اسم ورقم هاتف والرقم القومي للمُصنع</div>
+    <div class="card">
+      <form id="tenant-form">
+        <div class="form-grid">
+          <div class="field">
+            <label>اسم المُصنع</label>
+            <input type="text" id="t-name" required placeholder="الاسم بالكامل">
+          </div>
+          <div class="field">
+            <label>رقم الهاتف</label>
+            <input type="tel" id="t-phone" required placeholder="01xxxxxxxxx">
+          </div>
+          <div class="field">
+            <label>الرقم القومي</label>
+            <input type="text" id="t-national-id" required maxlength="14" placeholder="14 رقم">
+          </div>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-outline" id="cancel-edit-tenant-btn" style="display:none;" onclick="resetTenantForm()">إلغاء التعديل</button>
+          <button type="submit" class="btn btn-primary" id="tenant-submit-btn">💾 حفظ المُصنع</button>
+        </div>
+      </form>
+    </div>
+    <div class="card">
+      <div class="toolbar">
+        <div style="font-weight:700;color:var(--teal);">قائمة المصانع</div>
+        <button class="btn btn-gold" onclick="exportToExcel()">⬇️ تصدير كل البيانات إلى Excel</button>
+      </div>
+      <table>
+        <thead><tr><th>الاسم</th><th>رقم الهاتف</th><th>الرقم القومي</th><th>تاريخ التسجيل</th><th></th></tr></thead>
+        <tbody id="tenants-body"></tbody>
+      </table>
+      <div id="tenants-empty" class="empty-state" style="display:none;">
+        <div class="glyph">🧾</div>
+        لا يوجد مصانع مسجلة بعد
+      </div>
+    </div>
+  </section>
+
+  <!-- SETTINGS / GOOGLE SHEETS SYNC -->
+  <section class="page" id="page-settings">
+    <h2 class="page-title">ربط جوجل شيت</h2>
+    <div class="subtitle">اربط التطبيق برابط Google Apps Script عشان تتحول جوجل شيت لقاعدة بيانات حية</div>
+    <div class="card">
+      <div class="field full">
+        <label>رابط تطبيق الويب (Web App URL)</label>
+        <input type="text" id="gs-url" placeholder="https://script.google.com/macros/s/xxxxx/exec" dir="ltr" style="text-align:left;">
+      </div>
+      <div class="btn-row" style="justify-content:flex-start;margin-top:14px;">
+        <button type="button" class="btn btn-primary" onclick="connectGSheet()">🔌 اتصال وحفظ الرابط</button>
+        <button type="button" class="btn btn-outline" onclick="disconnectGSheet()">فصل الربط</button>
+        <button type="button" class="btn btn-gold" onclick="syncNowGSheet()">🔄 مزامنة الآن</button>
+      </div>
+      <div id="gs-status" style="margin-top:16px;font-size:13.5px;color:var(--muted);">غير متصل حاليًا — البيانات محفوظة محليًا فقط.</div>
+    </div>
+  </section>
+
+</main>
+
+<div class="save-toast" id="toast">تم الحفظ بنجاح ✓</div>
+
+<script>
+let carpets = [];
+let tenants = [];
+let selectedImageData = null;
+let editingCarpetId = null;
+let editingTenantId = null;
+let gsUrl = '';
+
+// ---------- storage adapter ----------
+const hasClaudeStorage = (typeof window.storage !== 'undefined' && window.storage);
+const db = {
+  async get(key){
+    if(hasClaudeStorage){
+      try{ return await window.storage.get(key); }catch(e){ return null; }
+    }
+    const v = localStorage.getItem(key);
+    return v!==null ? {key, value:v} : null;
+  },
+  async set(key, value){
+    if(hasClaudeStorage) return await window.storage.set(key, value);
+    localStorage.setItem(key, value);
+    return {key, value};
+  },
+  async delete(key){
+    if(hasClaudeStorage){
+      try{ return await window.storage.delete(key); }catch(e){ return null; }
+    }
+    localStorage.removeItem(key);
+    return {key, deleted:true};
+  }
+};
+
+// ---------- storage helpers ----------
+async function loadAll(){
+  try{
+    const c = await db.get('carpets-data');
+    carpets = c ? JSON.parse(c.value) : [];
+  }catch(e){ carpets = []; }
+
+  await Promise.all(carpets.map(async c=>{
+    if(c.hasImage){
+      try{
+        const img = await db.get('carpet-img:'+c.id);
+        c.image = img ? img.value : null;
+      }catch(e){ c.image = null; }
+    }
+  }));
+
+  try{
+    const t = await db.get('tenants-data');
+    tenants = t ? JSON.parse(t.value) : [];
+  }catch(e){ tenants = []; }
+
+  await migrateMissingCarpetIds();
+  await migrateMissingTransactionCodes();
+  await loadGSUrl();
+  renderInventory();
+  renderTenants();
+  renderDashboard();
+  document.getElementById('f-carpet-id').value = nextCarpetId();
+  document.getElementById('f-transaction-code').value = nextTransactionCode();
+  document.getElementById('f-date').value = todayIso();
+  updateIdBarcodePreview();
+}
+
+// ---------- migration: assign IDs to carpets saved before this feature existed ----------
+async function migrateMissingCarpetIds(){
+  let changed = false;
+  let max = 0;
+  carpets.forEach(c=>{
+    const m = (c.carpetId||'').match(/(\d+)\s*$/);
+    if(m){ const n = parseInt(m[1],10); if(n>max) max = n; }
+  });
+  carpets.forEach(c=>{
+    if(!c.carpetId){
+      max += 1;
+      c.carpetId = 'SGD-' + String(max).padStart(4,'0');
+      changed = true;
+    }
+  });
+  if(changed){
+    try{ await db.set('carpets-data', JSON.stringify(stripImages(carpets))); }catch(e){ console.error(e); }
+  }
+}
+
+// ---------- migration: assign transaction codes to carpets saved before this feature existed ----------
+async function migrateMissingTransactionCodes(){
+  let changed = false;
+  let max = 0;
+  carpets.forEach(c=>{
+    const m = (c.transactionCode||'').match(/(\d+)\s*$/);
+    if(m){ const n = parseInt(m[1],10); if(n>max) max = n; }
+  });
+  carpets.forEach(c=>{
+    if(!c.transactionCode){
+      max += 1;
+      c.transactionCode = 'OP-' + String(max).padStart(4,'0');
+      changed = true;
+    }
+  });
+  if(changed){
+    try{ await db.set('carpets-data', JSON.stringify(stripImages(carpets))); }catch(e){ console.error(e); }
+  }
+}
+
+// ---------- Google Sheets live sync ----------
+async function loadGSUrl(){
+  try{
+    const r = await db.get('gsheet-url');
+    gsUrl = r ? r.value : '';
+  }catch(e){ gsUrl = ''; }
+  const input = document.getElementById('gs-url');
+  if(input) input.value = gsUrl;
+  updateGSStatus();
+}
+
+function updateGSStatus(msg){
+  const el = document.getElementById('gs-status');
+  if(!el) return;
+  if(msg){ el.textContent = msg; return; }
+  el.textContent = gsUrl
+    ? 'متصل بجوجل شيت ✓ — كل تعديل بينزل تلقائيًا.'
+    : 'غير متصل حاليًا — البيانات محفوظة محليًا فقط.';
+  el.style.color = gsUrl ? 'var(--teal)' : 'var(--muted)';
+}
+
+async function connectGSheet(){
+  const val = document.getElementById('gs-url').value.trim();
+  if(!val){ showToast('من فضلك الصق الرابط أولاً'); return; }
+  gsUrl = val;
+  await db.set('gsheet-url', gsUrl);
+  updateGSStatus('جاري الاتصال واختبار الرابط...');
+  
+  await pushCarpetsToGSheet();
+  await pushTenantsToGSheet();
+  updateGSStatus();
+  showToast('تم الاتصال ومزامنة البيانات ✓');
+}
+
+async function disconnectGSheet(){
+  gsUrl = '';
+  try{ await db.delete('gsheet-url'); }catch(e){}
+  document.getElementById('gs-url').value = '';
+  updateGSStatus();
+  showToast('تم فصل الربط، البيانات محفوظة محليًا فقط');
+}
+
+async function syncNowGSheet(){
+  if(!gsUrl){ showToast('برجاء وضع الرابط أولاً'); return; }
+  updateGSStatus('جاري المزامنة...');
+  await pushCarpetsToGSheet();
+  await pushTenantsToGSheet();
+  updateGSStatus();
+  showToast('تمت المزامنة بنجاح ✓');
+}
+
+// FORM DATA TRANSMISSION (URLSearchParams)
+async function pushCarpetsToGSheet(){
+  if(!gsUrl) return;
+  try{
+    const formData = new URLSearchParams();
+    formData.append('action', 'saveCarpets');
+    formData.append('payload', JSON.stringify(stripImages(carpets)));
+
+    await fetch(gsUrl, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded'
+      },
+      body: formData.toString()
+    });
+  }catch(e){
+    console.error(e);
+    updateGSStatus('تعذّرت آخر مزامنة — البيانات محفوظة محليًا.');
+  }
+}
+
+async function pushTenantsToGSheet(){
+  if(!gsUrl) return;
+  try{
+    const formData = new URLSearchParams();
+    formData.append('action', 'saveTenants');
+    formData.append('payload', JSON.stringify(tenants));
+
+    await fetch(gsUrl, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded'
+      },
+      body: formData.toString()
+    });
+  }catch(e){
+    console.error(e);
+    updateGSStatus('تعذّرت آخر مزامنة — البيانات محفوظة محليًا.');
+  }
+}
+
+function stripImages(list){
+  return list.map(c=>{
+    const {image, ...rest} = c;
+    return rest;
+  });
+}
+
+async function saveCarpets(){
+  try{
+    await db.set('carpets-data', JSON.stringify(stripImages(carpets)));
+    if(gsUrl){
+      await pushCarpetsToGSheet();
+      showToast('تم الحفظ والمزامنة مع جوجل شيت ✓');
+    }else{
+      showToast('تم حفظ بيانات السجاد محليًا ✓');
+    }
+  }catch(e){
+    showToast('تعذّر الحفظ: ' + (e && e.message ? e.message : 'خطأ غير معروف'));
+    console.error(e);
+  }
+}
+
+async function saveCarpetImage(id, dataUrl){
+  if(!dataUrl) return true;
+  try{
+    await db.set('carpet-img:'+id, dataUrl);
+    return true;
+  }catch(e){
+    showToast('تم حفظ البيانات، لكن الصورة كانت كبيرة وحفظت محلياً');
+    console.error(e);
+    return false;
+  }
+}
+
+async function saveTenants(){
+  try{
+    await db.set('tenants-data', JSON.stringify(tenants));
+    if(gsUrl){
+      await pushTenantsToGSheet();
+      showToast('تم الحفظ والمزامنة مع جوجل شيت ✓');
+    }else{
+      showToast('تم حفظ بيانات المصنع محليًا ✓');
+    }
+  }catch(e){
+    showToast('تعذّر الحفظ: ' + (e && e.message ? e.message : 'خطأ غير معروف'));
+    console.error(e);
+  }
+}
+
+function showToast(msg){
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(()=>el.classList.remove('show'), 2600);
+}
+
+// ---------- nav ----------
+function goToPage(name){
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('active', b.dataset.page===name));
+  document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active', p.id==='page-'+name));
+  if(name==='add' && !editingCarpetId && !document.getElementById('f-carpet-id').value){
+    document.getElementById('f-carpet-id').value = nextCarpetId();
+  }
+  if(name==='add' && !editingCarpetId && !document.getElementById('f-transaction-code').value){
+    document.getElementById('f-transaction-code').value = nextTransactionCode();
+  }
+  if(name==='add' && !editingCarpetId && !document.getElementById('f-date').value){
+    document.getElementById('f-date').value = todayIso();
+  }
+  if(name==='add'){
+    updateIdBarcodePreview();
+  }
+  if(name!=='scan' && barcodeScanner){
+    stopBarcodeScan();
+  }
+}
+document.querySelectorAll('.nav-btn').forEach(btn=>{
+  btn.addEventListener('click', ()=> goToPage(btn.dataset.page));
+});
+
+// ---------- image handling ----------
+document.addEventListener('change', function(e){
+  if(e.target && e.target.matches('#img-drop input[type=file]')){
+    const file = e.target.files[0];
+    if(!file) return;
+    const reader = new FileReader();
+    reader.onload = function(ev){
+      const img = new Image();
+      img.onload = function(){
+        const maxW = 360;
+        const scale = Math.min(1, maxW/img.width);
+        const canvas = document.createElement('canvas');
+        canvas.width = img.width*scale;
+        canvas.height = img.height*scale;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img,0,0,canvas.width,canvas.height);
+        selectedImageData = canvas.toDataURL('image/jpeg',0.65);
+        document.getElementById('img-drop').innerHTML =
+          `<img src="${selectedImageData}"><input type="file" accept="image/*">`;
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+});
+
+function updateIdBarcodePreview(){
+  const val = document.getElementById('f-carpet-id').value.trim();
+  const svg = document.getElementById('id-barcode-svg');
+  if(!val){ svg.innerHTML = ''; return; }
+  renderBarcodeSvg('id-barcode-svg', val);
+}
+document.getElementById('f-carpet-id').addEventListener('input', updateIdBarcodePreview);
+
+function updateTotalDisplay(){
+  const qty = parseFloat(document.getElementById('f-qty').value)||0;
+  const price = parseFloat(document.getElementById('f-sell-price').value)||0;
+  document.getElementById('f-total-display').value = (qty*price).toFixed(2);
+}
+document.getElementById('f-qty').addEventListener('input', updateTotalDisplay);
+document.getElementById('f-sell-price').addEventListener('input', updateTotalDisplay);
+
+// ---------- carpet form submit ----------
+document.getElementById('carpet-form').addEventListener('submit', async function(e){
+  e.preventDefault();
+  const qty = parseFloat(document.getElementById('f-qty').value)||0;
+  const sellPrice = parseFloat(document.getElementById('f-sell-price').value)||0;
+  const carpetId = document.getElementById('f-carpet-id').value.trim();
+
+  if(!carpetId){
+    showToast('من فضلك أدخل كود السجادة (ID)');
+    return;
+  }
+  const duplicate = carpets.find(c => (c.carpetId||'').toLowerCase()===carpetId.toLowerCase() && c.id!==editingCarpetId);
+  if(duplicate){
+    showToast('هذا المعرّف مستخدم بالفعل، من فضلك اختر معرّفًا آخر');
+    return;
+  }
+
+  const fields = {
+    carpetId: carpetId,
+    supplier: document.getElementById('f-supplier').value.trim(),
+    supplierId: document.getElementById('f-supplier-id').value.trim(),
+    type: document.getElementById('f-type').value.trim(),
+    color: document.getElementById('f-color').value.trim(),
+    size: document.getElementById('f-size').value.trim(),
+    availability: document.getElementById('f-availability').value,
+    details: document.getElementById('f-details').value.trim(),
+    sourceName: document.getElementById('f-source-name').value.trim(),
+    sourceQuality: document.getElementById('f-source-quality').value,
+    receiverName: document.getElementById('f-receiver-name').value.trim(),
+    qty: qty,
+    purchasePrice: parseFloat(document.getElementById('f-purchase-price').value)||0,
+    sellPrice: sellPrice,
+    total: qty*sellPrice,
+    paymentMethod: document.getElementById('f-payment-method').value,
+    collectionMethod: document.getElementById('f-collection-method').value,
+    hasImage: !!selectedImageData
+  };
+
+  const dateVal = document.getElementById('f-date').value || todayIso();
+  const displayDate = formatDateAr(dateVal);
+
+  if(editingCarpetId){
+    const idx = carpets.findIndex(c=>c.id===editingCarpetId);
+    if(idx>-1){
+      carpets[idx] = { ...carpets[idx], ...fields, image: selectedImageData, date: displayDate, dateIso: dateVal };
+      await saveCarpetImage(editingCarpetId, selectedImageData);
+      await saveCarpets();
+    }
+  }else{
+    const id = Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+    const transactionCode = document.getElementById('f-transaction-code').value || nextTransactionCode();
+    const record = { id, ...fields, transactionCode, image: selectedImageData, date: displayDate, dateIso: dateVal };
+    carpets.unshift(record);
+    await saveCarpetImage(id, selectedImageData);
+    await saveCarpets();
+  }
+
+  resetCarpetForm();
+  renderInventory(document.getElementById('search-input').value);
+  renderDashboard();
+});
+
+function resetCarpetForm(){
+  document.getElementById('carpet-form').reset();
+  document.getElementById('f-total-display').value='';
+  selectedImageData = null;
+  editingCarpetId = null;
+  document.getElementById('img-drop').innerHTML =
+    `<span>اضغط لاختيار صورة السجادة</span><input type="file" accept="image/*">`;
+  document.getElementById('carpet-submit-btn').textContent = '💾 حفظ السجادة';
+  document.getElementById('cancel-edit-carpet-btn').style.display = 'none';
+  document.getElementById('f-carpet-id').value = nextCarpetId();
+  document.getElementById('f-transaction-code').value = nextTransactionCode();
+  document.getElementById('f-date').value = todayIso();
+  updateIdBarcodePreview();
+}
+
+function editCarpet(id){
+  const c = carpets.find(x=>x.id===id);
+  if(!c) return;
+  editingCarpetId = id;
+  document.getElementById('f-carpet-id').value = c.carpetId || '';
+  document.getElementById('f-supplier').value = c.supplier || '';
+  document.getElementById('f-supplier-id').value = c.supplierId || '';
+  document.getElementById('f-type').value = c.type || '';
+  document.getElementById('f-color').value = c.color || '';
+  document.getElementById('f-size').value = c.size || '';
+  document.getElementById('f-availability').value = c.availability || 'متوفر';
+  document.getElementById('f-details').value = c.details || '';
+  document.getElementById('f-source-name').value = c.sourceName || '';
+  document.getElementById('f-source-quality').value = c.sourceQuality || 'ممتازة';
+  document.getElementById('f-receiver-name').value = c.receiverName || '';
+  document.getElementById('f-qty').value = c.qty;
+  document.getElementById('f-purchase-price').value = c.purchasePrice;
+  document.getElementById('f-sell-price').value = c.sellPrice;
+  document.getElementById('f-payment-method').value = c.paymentMethod || 'نقدي';
+  document.getElementById('f-collection-method').value = c.collectionMethod || 'نقدي';
+  document.getElementById('f-transaction-code').value = c.transactionCode || nextTransactionCode();
+  document.getElementById('f-date').value = c.dateIso || todayIso();
+  updateTotalDisplay();
+  updateIdBarcodePreview();
+  selectedImageData = c.image || null;
+  document.getElementById('img-drop').innerHTML = c.image
+    ? `<img src="${c.image}"><input type="file" accept="image/*">`
+    : `<span>اضغط لاختيار صورة السجادة</span><input type="file" accept="image/*">`;
+  document.getElementById('carpet-submit-btn').textContent = '💾 تحديث بيانات السجادة';
+  document.getElementById('cancel-edit-carpet-btn').style.display = 'inline-flex';
+  goToPage('add');
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+
+function qualityTagClass(q){
+  if(q==='ممتازة') return 'q-excellent';
+  if(q==='جيدة') return 'q-good';
+  return 'q-medium';
+}
+
+function availClass(a){
+  if(a==='متوفر') return 'avail-yes';
+  if(a==='غير متوفر') return 'avail-no';
+  return 'avail-limited';
+}
+
+function nextCarpetId(){
+  let max = 0;
+  carpets.forEach(c=>{
+    const m = (c.carpetId||'').match(/(\d+)\s*$/);
+    if(m){
+      const n = parseInt(m[1],10);
+      if(n>max) max = n;
+    }
+  });
+  return 'SGD-' + String(max+1).padStart(4,'0');
+}
+
+function nextTransactionCode(){
+  let max = 0;
+  carpets.forEach(c=>{
+    const m = (c.transactionCode||'').match(/(\d+)\s*$/);
+    if(m){
+      const n = parseInt(m[1],10);
+      if(n>max) max = n;
+    }
+  });
+  return 'OP-' + String(max+1).padStart(4,'0');
+}
+
+function formatDateAr(iso){
+  try{
+    const d = new Date(iso+'T00:00:00');
+    if(isNaN(d.getTime())) return iso;
+    return d.toLocaleDateString('ar-EG');
+  }catch(e){ return iso; }
+}
+
+function todayIso(){
+  const d = new Date();
+  const m = String(d.getMonth()+1).padStart(2,'0');
+  const day = String(d.getDate()).padStart(2,'0');
+  return `${d.getFullYear()}-${m}-${day}`;
+}
+
+// ---------- barcode helpers ----------
+function getBarcodeSvgMarkup(value){
+  if(!value || typeof JsBarcode === 'undefined') return '';
+  try{
+    const tmp = document.createElementNS('http://www.w3.org/2000/svg','svg');
+    JsBarcode(tmp, value, {
+      format: 'CODE128',
+      lineColor: '#2B211C',
+      width: 2,
+      height: 55,
+      displayValue: true,
+      fontSize: 14,
+      margin: 8
+    });
+    return tmp.outerHTML;
+  }catch(e){ console.error('barcode markup error', e); return ''; }
+}
+
+function renderBarcodeSvg(svgId, value){
+  if(!value) return;
+  const el = document.getElementById(svgId);
+  if(!el || typeof JsBarcode === 'undefined') return;
+  try{
+    JsBarcode(el, value, {
+      format: 'CODE128',
+      lineColor: '#2B211C',
+      width: 2,
+      height: 55,
+      displayValue: true,
+      fontSize: 14,
+      margin: 8
+    });
+  }catch(e){ console.error('barcode render error', e); }
+}
+
+function printBarcodeLabel(id){
+  const c = carpets.find(x=>x.id===id);
+  if(!c || !c.carpetId){ showToast('لا يوجد كود لهذه السجادة'); return; }
+  const barcodeMarkup = getBarcodeSvgMarkup(c.carpetId);
+  const win = window.open('', '_blank');
+  win.document.write(`
+    <!DOCTYPE html>
+    <html lang="ar" dir="rtl">
+    <head>
+      <meta charset="UTF-8">
+      <title>ملصق باركود ${escapeHtml(c.carpetId)}</title>
+      <style>
+        body{font-family:sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;margin:0;}
+        .lbl-name{font-size:14px;color:#2B211C;margin-top:6px;}
+        svg{max-width:90vw;}
+      </style>
+    </head>
+    <body>
+      ${barcodeMarkup || `<div>${escapeHtml(c.carpetId)}</div>`}
+      <script>
+        window.onload = function(){ setTimeout(function(){ window.print(); }, 300); };
+      <\/script>
+    </body>
+    </html>
+  `);
+  win.document.close();
+}
+
+// ---------- barcode scanning ----------
+let barcodeScanner = null;
+
+function startBarcodeScan(){
+  if(typeof Html5Qrcode === 'undefined'){
+    showToast('تعذّر تحميل مكتبة المسح، تحقق من الاتصال بالإنترنت');
+    return;
+  }
+  document.getElementById('scan-start-btn').style.display = 'none';
+  document.getElementById('scan-stop-btn').style.display = 'inline-flex';
+  barcodeScanner = new Html5Qrcode('barcode-reader');
+  const config = {
+    fps: 10,
+    qrbox: { width: 280, height: 150 },
+    formatsToSupport: [ Html5QrcodeSupportedFormats.CODE_128, Html5QrcodeSupportedFormats.CODE_39, Html5QrcodeSupportedFormats.EAN_13 ]
+  };
+  barcodeScanner.start({ facingMode: 'environment' }, config, onBarcodeScanSuccess, ()=>{})
+    .catch(err=>{
+      showToast('تعذّر الوصول إلى الكاميرا');
+      console.error(err);
+      document.getElementById('scan-start-btn').style.display = 'inline-flex';
+      document.getElementById('scan-stop-btn').style.display = 'none';
+    });
+}
+
+function stopBarcodeScan(){
+  if(barcodeScanner){
+    barcodeScanner.stop().then(()=>{
+      barcodeScanner.clear();
+      barcodeScanner = null;
+    }).catch(()=>{ barcodeScanner = null; });
+  }
+  document.getElementById('scan-start-btn').style.display = 'inline-flex';
+  document.getElementById('scan-stop-btn').style.display = 'none';
+}
+
+function onBarcodeScanSuccess(decodedText){
+  const term = decodedText.trim().toLowerCase();
+  const c = carpets.find(x=>(x.carpetId||'').toLowerCase()===term);
+  const box = document.getElementById('scan-result');
+  if(!c){
+    box.innerHTML = `<div class="empty-state"><div class="glyph">❌</div>لم يتم العثور على سجادة بالكود: ${escapeHtml(decodedText)}</div>`;
+  }else{
+    box.innerHTML = renderCarpetCard(c, 'scan');
+    renderBarcodeSvg('cc-barcode-scan', c.carpetId);
+    showToast('تم العثور على السجادة ✓');
+  }
+  stopBarcodeScan();
+}
+
+// ---------- search by carpet ID ----------
+let currentIdSearchCarpet = null;
+
+function searchByCarpetId(){
+  const rawTerm = document.getElementById('id-search-input').value.trim();
+  const term = rawTerm.toLowerCase();
+  const box = document.getElementById('id-search-result');
+  const printBtn = document.getElementById('print-carpet-btn');
+  if(!term){
+    box.innerHTML = `<div class="empty-state"><div class="glyph">🪄</div>من فضلك أدخل كود السجادة أولاً</div>`;
+    printBtn.style.display = 'none';
+    currentIdSearchCarpet = null;
+    return;
+  }
+  const c = carpets.find(x=>(x.carpetId||'').toLowerCase()===term);
+  if(!c){
+    box.innerHTML = `<div class="empty-state"><div class="glyph">❌</div>لم يتم العثور على سجادة بالكود: ${escapeHtml(rawTerm)}</div>`;
+    printBtn.style.display = 'none';
+    currentIdSearchCarpet = null;
+    return;
+  }
+  box.innerHTML = renderCarpetCard(c, 'idsearch');
+  renderBarcodeSvg('cc-barcode-idsearch', c.carpetId);
+  currentIdSearchCarpet = c;
+  printBtn.style.display = 'inline-flex';
+}
+
+function printCarpetCard(){
+  if(!currentIdSearchCarpet) return;
+  const c = currentIdSearchCarpet;
+  const barcodeMarkup = getBarcodeSvgMarkup(c.carpetId);
+  const win = window.open('', '_blank');
+  win.document.write(`
+    <!DOCTYPE html>
+    <html lang="ar" dir="rtl">
+    <head>
+      <meta charset="UTF-8">
+      <title>بطاقة السجادة ${escapeHtml(c.carpetId)}</title>
+      <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;900&display=swap" rel="stylesheet">
+      <style>
+        body{font-family:'Tajawal',sans-serif;color:#2B211C;padding:24px;}
+        h1{font-size:20px;color:#7B2D26;margin:0 0 16px;}
+        .cc-image{text-align:center;margin-bottom:16px;}
+        .cc-image img{max-width:280px;max-height:280px;border-radius:8px;border:1px solid #E7DCCB;}
+        .cc-barcode{text-align:center;margin-bottom:16px;}
+        table{width:100%;border-collapse:collapse;font-size:14px;}
+        td{padding:8px 10px;border-bottom:1px solid #E7DCCB;}
+        td:first-child{color:#8A7C6E;width:40%;}
+        td:last-child{font-weight:700;}
+        .desc{margin-top:16px;font-size:13px;color:#8A7C6E;}
+        .desc p{color:#2B211C;font-weight:500;}
+      </style>
+    </head>
+    <body>
+      <h1>بطاقة سجادة: ${escapeHtml(c.carpetId)}</h1>
+      <div class="cc-image">${c.image ? `<img src="${c.image}">` : ''}</div>
+      <div class="cc-barcode">${barcodeMarkup}</div>
+      <table>
+        <tr><td>النوع</td><td>${escapeHtml(c.type) || '—'}</td></tr>
+        <tr><td>اللون</td><td>${escapeHtml(c.color) || '—'}</td></tr>
+        <tr><td>المقاس (الأبعاد)</td><td>${escapeHtml(c.size) || '—'}</td></tr>
+        <tr><td>حالة التوفر</td><td>${escapeHtml(c.availability) || '—'}</td></tr>
+        <tr><td>الكمية المتاحة</td><td>${c.qty}</td></tr>
+        <tr><td>سعر البيع (للقطعة)</td><td>${c.sellPrice.toFixed(2)}</td></tr>
+        <tr><td>سعر الشراء (للقطعة)</td><td>${c.purchasePrice.toFixed(2)}</td></tr>
+        <tr><td>كود المورد</td><td>${escapeHtml(c.supplierId) || '—'}</td></tr>
+        <tr><td>المورد</td><td>${escapeHtml(c.supplier) || '—'}</td></tr>
+        <tr><td>اسم المستلم</td><td>${escapeHtml(c.sourceName) || '—'} ${c.sourceQuality ? '('+escapeHtml(c.sourceQuality)+')' : ''}</td></tr>
+        <tr><td>اسم المشتري من المُسلِّم</td><td>${escapeHtml(c.receiverName) || '—'}</td></tr>
+        <tr><td>طريقة الدفع</td><td>${escapeHtml(c.paymentMethod) || '—'}</td></tr>
+        <tr><td>التحصيل</td><td>${escapeHtml(c.collectionMethod) || '—'}</td></tr>
+        <tr><td>كود العملية</td><td>${escapeHtml(c.transactionCode) || '—'}</td></tr>
+        <tr><td>تاريخ الإضافة</td><td>${c.date || '—'}</td></tr>
+      </table>
+      <div class="desc">
+        <span>الوصف</span>
+        <p>${escapeHtml(c.details) || 'لا يوجد وصف مُضاف لهذه السجادة'}</p>
+      </div>
+      <script>
+        window.onload = function(){ setTimeout(function(){ window.print(); }, 300); };
+      <\/script>
+    </body>
+    </html>
+  `);
+  win.document.close();
+}
+
+function renderCarpetCard(c, suffix){
+  suffix = suffix || 'main';
+  return `
+    <div class="carpet-card">
+      <div class="cc-image">${c.image ? `<img src="${c.image}">` : '<div class="cc-noimg">لا توجد صورة لهذه السجادة</div>'}</div>
+      <div class="cc-details">
+        <div class="cc-id">كود السجادة: ${escapeHtml(c.carpetId)}</div>
+        <div class="cc-barcode"><svg id="cc-barcode-${suffix}"></svg></div>
+        <div class="cc-row"><span>النوع</span><b>${escapeHtml(c.type) || '—'}</b></div>
+        <div class="cc-row"><span>اللون</span><b>${escapeHtml(c.color) || '—'}</b></div>
+        <div class="cc-row"><span>المقاس (الأبعاد)</span><b>${escapeHtml(c.size) || '—'}</b></div>
+        <div class="cc-row"><span>حالة التوفر</span><span class="avail-tag ${availClass(c.availability)}">${escapeHtml(c.availability) || '—'}</span></div>
+        <div class="cc-row"><span>الكمية المتاحة</span><b>${c.qty}</b></div>
+        <div class="cc-row"><span>سعر البيع (للقطعة)</span><b>${c.sellPrice.toFixed(2)}</b></div>
+        <div class="cc-row"><span>سعر الشراء (للقطعة)</span><b>${c.purchasePrice.toFixed(2)}</b></div>
+        <div class="cc-row"><span>المورد</span><b>${escapeHtml(c.supplier) || '—'}</b></div>
+        <div class="cc-row"><span>اسم المستلم</span><b>${escapeHtml(c.sourceName) || '—'} ${c.sourceQuality ? '('+escapeHtml(c.sourceQuality)+')' : ''}</b></div>
+        <div class="cc-row"><span>اسم المشتري من المُسلِّم</span><b>${escapeHtml(c.receiverName) || '—'}</b></div>
+        <div class="cc-row"><span>طريقة الدفع</span><b>${escapeHtml(c.paymentMethod) || '—'}</b></div>
+        <div class="cc-row"><span>التحصيل</span><b>${escapeHtml(c.collectionMethod) || '—'}</b></div>
+        <div class="cc-row"><span>كود العملية</span><b>${escapeHtml(c.transactionCode) || '—'}</b></div>
+        <div class="cc-row"><span>تاريخ الإضافة</span><b>${c.date || '—'}</b></div>
+        <div class="cc-desc">
+          <span>الوصف</span>
+          <p>${escapeHtml(c.details) || 'لا يوجد وصف مُضاف لهذه السجادة'}</p>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+document.getElementById('id-search-input').addEventListener('keydown', function(e){
+  if(e.key==='Enter'){ e.preventDefault(); searchByCarpetId(); }
+});
+
+// ---------- search by transaction code ----------
+function searchByTransactionCode(){
+  const rawTerm = document.getElementById('op-search-input').value.trim();
+  const term = rawTerm.toLowerCase();
+  const box = document.getElementById('op-search-result');
+  if(!term){
+    box.innerHTML = `<div class="empty-state"><div class="glyph">🪄</div>من فضلك أدخل كود العملية أولاً</div>`;
+    return;
+  }
+  const c = carpets.find(x=>(x.transactionCode||'').toLowerCase()===term);
+  if(!c){
+    box.innerHTML = `<div class="empty-state"><div class="glyph">❌</div>لم يتم العثور على عملية بالكود: ${escapeHtml(rawTerm)}</div>`;
+    return;
+  }
+  box.innerHTML = renderCarpetCard(c, 'opsearch');
+  renderBarcodeSvg('cc-barcode-opsearch', c.carpetId);
+}
+
+document.getElementById('op-search-input').addEventListener('keydown', function(e){
+  if(e.key==='Enter'){ e.preventDefault(); searchByTransactionCode(); }
+});
+
+function renderInventory(filter){
+  const body = document.getElementById('inventory-body');
+  const term = (filter||'').trim().toLowerCase();
+  let list = carpets;
+  if(term){
+    list = carpets.filter(c=>
+      (c.carpetId||'').toLowerCase().includes(term) ||
+      (c.supplierId||'').toLowerCase().includes(term) ||
+      (c.supplier||'').toLowerCase().includes(term) ||
+      (c.type||'').toLowerCase().includes(term) ||
+      (c.color||'').toLowerCase().includes(term) ||
+      (c.size||'').toLowerCase().includes(term) ||
+      (c.details||'').toLowerCase().includes(term) ||
+      (c.sourceName||'').toLowerCase().includes(term) ||
+      (c.sourceQuality||'').toLowerCase().includes(term) ||
+      (c.availability||'').toLowerCase().includes(term) ||
+      (c.receiverName||'').toLowerCase().includes(term) ||
+      (c.paymentMethod||'').toLowerCase().includes(term) ||
+      (c.collectionMethod||'').toLowerCase().includes(term) ||
+      (c.transactionCode||'').toLowerCase().includes(term)
+    );
+  }
+  body.innerHTML='';
+  document.getElementById('inventory-empty').style.display = list.length? 'none':'block';
+  list.forEach(c=>{
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${c.image?`<img class="thumb" src="${c.image}">`:'<div class="no-thumb">لا صورة</div>'}</td>
+      <td><b>${escapeHtml(c.carpetId)}</b></td>
+      <td>${escapeHtml(c.supplierId)}</td>
+      <td>${escapeHtml(c.supplier)}</td>
+      <td>${escapeHtml(c.type)}</td>
+      <td>${escapeHtml(c.color)}</td>
+      <td>${escapeHtml(c.size)}</td>
+      <td style="max-width:180px;">${escapeHtml(c.details)}</td>
+      <td>${escapeHtml(c.sourceName)}</td>
+      <td><span class="quality-tag ${qualityTagClass(c.sourceQuality)}">${escapeHtml(c.sourceQuality)}</span></td>
+      <td>${escapeHtml(c.receiverName)}</td>
+      <td><span class="avail-tag ${availClass(c.availability)}">${escapeHtml(c.availability)}</span></td>
+      <td>${c.qty}</td>
+      <td>${c.purchasePrice.toFixed(2)}</td>
+      <td>${c.sellPrice.toFixed(2)}</td>
+      <td><b>${c.total.toFixed(2)}</b></td>
+      <td>${escapeHtml(c.paymentMethod)}</td>
+      <td>${escapeHtml(c.collectionMethod)}</td>
+      <td><b>${escapeHtml(c.transactionCode)}</b></td>
+      <td>${c.date}</td>
+      <td>
+        <button class="icon-btn" title="طباعة ملصق الباركود" onclick="printBarcodeLabel('${c.id}')">🏷️</button>
+        <button class="icon-btn" title="تعديل" onclick="editCarpet('${c.id}')">✏️</button>
+        <button class="icon-btn del" title="حذف" onclick="deleteCarpet('${c.id}')">🗑️</button>
+      </td>
+    `;
+    body.appendChild(tr);
+  });
+  renderSupplierSummary(term, list);
+  refreshSupplierIdDatalist();
+}
+
+function renderSupplierSummary(term, list){
+  const panel = document.getElementById('supplier-summary');
+  if(!term || !list.length){ panel.style.display='none'; return; }
+
+  const idMatches = carpets.filter(c=>(c.supplierId||'').toLowerCase()===term);
+  const group = idMatches.length ? idMatches : list;
+  const uniqueSuppliers = [...new Set(group.map(c=>c.supplierId || c.supplier))];
+  if(uniqueSuppliers.length !== 1){ panel.style.display='none'; return; }
+
+  const pieces = group.reduce((s,c)=>s+c.qty,0);
+  const cost = group.reduce((s,c)=>s+(c.purchasePrice*c.qty),0);
+  const total = group.reduce((s,c)=>s+c.total,0);
+  const label = group[0].supplierId ? `${group[0].supplier} (${group[0].supplierId})` : group[0].supplier;
+
+  panel.style.display='flex';
+  panel.innerHTML = `
+    <div class="ss-title">📋 بيانات المورد: ${escapeHtml(label)}</div>
+    <div class="ss-item">عدد الأصناف: <b>${group.length}</b></div>
+    <div class="ss-item">إجمالي القطع: <b>${pieces}</b></div>
+    <div class="ss-item">إجمالي تكلفة الشراء: <b>${cost.toFixed(2)}</b></div>
+    <div class="ss-item">إجمالي قيمة البيع: <b>${total.toFixed(2)}</b></div>
+  `;
+}
+
+function refreshSupplierIdDatalist(){
+  const dl = document.getElementById('supplier-id-datalist');
+  const ids = [...new Set(carpets.map(c=>c.supplierId).filter(Boolean))];
+  dl.innerHTML = ids.map(id=>`<option value="${escapeHtml(id)}">`).join('');
+}
+
+async function deleteCarpet(id){
+  carpets = carpets.filter(c=>c.id!==id);
+  await saveCarpets();
+  try{ await db.delete('carpet-img:'+id); }catch(e){}
+  if(editingCarpetId===id) resetCarpetForm();
+  renderInventory(document.getElementById('search-input').value);
+  renderDashboard();
+}
+
+document.getElementById('search-input').addEventListener('input', function(e){
+  renderInventory(e.target.value);
+});
+
+// ---------- dashboard ----------
+function renderDashboard(){
+  document.getElementById('stat-count').textContent = carpets.length;
+  document.getElementById('stat-pieces').textContent = carpets.reduce((s,c)=>s+c.qty,0);
+  document.getElementById('stat-cost').textContent = carpets.reduce((s,c)=>s+(c.purchasePrice*c.qty),0).toFixed(2);
+  document.getElementById('stat-total').textContent = carpets.reduce((s,c)=>s+c.total,0).toFixed(2);
+
+  const recent = document.getElementById('recent-list');
+  if(!carpets.length){
+    recent.innerHTML = `<div class="empty-state"><div class="glyph">🧵</div>لم تتم إضافة أي سجاد بعد</div>`;
+    return;
+  }
+  recent.innerHTML = `<table><thead><tr><th>الصورة</th><th>كود السجادة</th><th>المورد</th><th>اللون</th><th>الكمية</th><th>الإجمالي</th></tr></thead><tbody>
+    ${carpets.slice(0,5).map(c=>`
+      <tr>
+        <td>${c.image?`<img class="thumb" src="${c.image}">`:'<div class="no-thumb">لا صورة</div>'}</td>
+        <td><b>${escapeHtml(c.carpetId)}</b></td>
+        <td>${escapeHtml(c.supplier)}</td>
+        <td>${escapeHtml(c.color)}</td>
+        <td>${c.qty}</td>
+        <td><b>${c.total.toFixed(2)}</b></td>
+      </tr>`).join('')}
+  </tbody></table>`;
+}
+
+// ---------- manufacturers (tenants) ----------
+document.getElementById('tenant-form').addEventListener('submit', async function(e){
+  e.preventDefault();
+  const fields = {
+    name: document.getElementById('t-name').value.trim(),
+    phone: document.getElementById('t-phone').value.trim(),
+    nationalId: document.getElementById('t-national-id').value.trim()
+  };
+
+  if(editingTenantId){
+    const idx = tenants.findIndex(t=>t.id===editingTenantId);
+    if(idx>-1) tenants[idx] = { ...tenants[idx], ...fields };
+  }else{
+    tenants.unshift({
+      id: Date.now().toString(36)+Math.random().toString(36).slice(2,7),
+      ...fields,
+      date: new Date().toLocaleDateString('ar-EG')
+    });
+  }
+
+  await saveTenants();
+  resetTenantForm();
+  renderTenants();
+});
+
+function resetTenantForm(){
+  document.getElementById('tenant-form').reset();
+  editingTenantId = null;
+  document.getElementById('tenant-submit-btn').textContent = '💾 حفظ المُصنع';
+  document.getElementById('cancel-edit-tenant-btn').style.display = 'none';
+}
+
+function editTenant(id){
+  const t = tenants.find(x=>x.id===id);
+  if(!t) return;
+  editingTenantId = id;
+  document.getElementById('t-name').value = t.name || '';
+  document.getElementById('t-phone').value = t.phone || '';
+  document.getElementById('t-national-id').value = t.nationalId || '';
+  document.getElementById('tenant-submit-btn').textContent = '💾 تحديث بيانات المُصنع';
+  document.getElementById('cancel-edit-tenant-btn').style.display = 'inline-flex';
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+
+function renderTenants(){
+  const body = document.getElementById('tenants-body');
+  body.innerHTML='';
+  document.getElementById('tenants-empty').style.display = tenants.length? 'none':'block';
+  tenants.forEach(t=>{
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${escapeHtml(t.name)}</td>
+      <td>${escapeHtml(t.phone)}</td>
+      <td>${escapeHtml(t.nationalId)}</td>
+      <td>${t.date}</td>
+      <td>
+        <button class="icon-btn" title="تعديل" onclick="editTenant('${t.id}')">✏️</button>
+        <button class="icon-btn del" title="حذف" onclick="deleteTenant('${t.id}')">🗑️</button>
+      </td>
+    `;
+    body.appendChild(tr);
+  });
+}
+async function deleteTenant(id){
+  tenants = tenants.filter(t=>t.id!==id);
+  await saveTenants();
+  if(editingTenantId===id) resetTenantForm();
+  renderTenants();
+}
+
+// ---------- excel export ----------
+function exportToExcel(){
+  if(!carpets.length && !tenants.length){
+    showToast('لا توجد بيانات للتصدير');
+    return;
+  }
+  const wb = XLSX.utils.book_new();
+
+  const rows = carpets.map(c=>({
+    'كود السجادة': c.carpetId,
+    'كود المورد': c.supplierId,
+    'اسم المورد': c.supplier,
+    'النوع': c.type,
+    'اللون': c.color,
+    'المقاس': c.size,
+    'حالة التوفر': c.availability,
+    'التفاصيل': c.details,
+    'اسم المستلم': c.sourceName,
+    'جودة المنتج': c.sourceQuality,
+    'اسم المشتري من المُسلِّم': c.receiverName,
+    'عدد القطع المستلمة': c.qty,
+    'سعر الشراء': c.purchasePrice,
+    'سعر البيع': c.sellPrice,
+    'الإجمالي': c.total,
+    'طريقة الدفع': c.paymentMethod,
+    'التحصيل': c.collectionMethod,
+    'كود العملية': c.transactionCode,
+    'تاريخ الإضافة': c.date
+  }));
+  const ws = XLSX.utils.json_to_sheet(rows.length ? rows : [{'اسم المورد':''}]);
+  XLSX.utils.book_append_sheet(wb, ws, 'مخزون السجاد');
+
+  const tRows = tenants.map(t=>({
+    'اسم المصنع': t.name,
+    'رقم الهاتف': t.phone,
+    'الرقم القومي': t.nationalId,
+    'تاريخ التسجيل': t.date
+  }));
+  const ws2 = XLSX.utils.json_to_sheet(tRows.length ? tRows : [{'اسم المصنع':''}]);
+  XLSX.utils.book_append_sheet(wb, ws2, 'المصنع');
+
+  XLSX.writeFile(wb, 'مخزون_السجاد.xlsx');
+  showToast('تم تصدير كل البيانات بنجاح ✓');
+}
+
+function escapeHtml(str){
+  if(str===undefined || str===null) return '';
+  return String(str)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// init
+loadAll();
+</script>
+</body>
+</html>
